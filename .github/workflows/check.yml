@@ -1,0 +1,39 @@
+name: 검사
+
+# PR이 올라오면 테스트를 실행하고 목록 파일을 검사한다.
+# github.com에서는 GitHub이 제공하는 runner를, 사내 GHE에서는 사내 runner를 쓴다.
+
+on:
+  pull_request: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  check:
+    runs-on: ${{ fromJSON(github.server_url == 'https://github.com' && '["ubuntu-latest"]' || '["self-hosted","project-control-tower"]') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # 사내 runner에는 Python 3.13이 이미 설치되어 있다. 설치 단계는 외부에서 파일을 받으므로 github.com에서만 실행한다.
+      - name: Python 준비
+        if: github.server_url == 'https://github.com'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: 테스트
+        run: python -m unittest discover -s tests
+
+      - name: 예시 목록 검사
+        run: python scripts/validate_projects.py projects.example.json
+
+      - name: 등록 목록 검사
+        if: hashFiles('projects.json') != ''
+        run: python scripts/validate_projects.py projects.json
