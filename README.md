@@ -65,13 +65,13 @@ python -m http.server
 
 1. `projects.json`을 만들어 프로젝트를 등록한다. 형식은 `projects.example.json`을 따른다.
 2. 토큰이 필요한 호스트가 있으면 `hosts.json`을 만든다. 형식은 `hosts.example.json`을 따른다.
-3. 라벨이 `project-control-tower`인 self-hosted runner를 저장소에 연결한다. runner에는 Python 3.13과 git이 설치되어 있어야 한다.
+3. 라벨이 `project-control-tower`인 self-hosted runner를 저장소에 연결한다. runner에는 Python 3.13과 git이 설치되어 있어야 한다. 설치와 등록, 환경 변수, 동작 확인의 순서는 [`docs/runner-setup.md`](docs/runner-setup.md)에 정리되어 있다.
 4. `hosts.json`에 적은 환경 변수가 집계 작업에 전달되도록 한다. runner에 환경 변수로 설정하거나, Actions 시크릿으로 등록하고 `.github/workflows/aggregate.yml`의 집계 단계에 `env` 항목을 추가한다.
 5. Actions 탭에서 "집계와 게시" 워크플로를 한 번 수동으로 실행한다. 실행이 끝나면 `gh-pages` 브랜치가 만들어진다.
 6. Settings > Pages에서 게시 브랜치를 `gh-pages`, 폴더를 `/ (root)`로 설정한다.
 7. `main` 브랜치의 보호 규칙에서 "검사" 워크플로를 필수 검사로 지정한다.
 
-그 뒤에는 매일 00:00(한국 시간)에 집계가 실행되어 `gh-pages`에 게시된다.
+그 뒤에는 매일 00:00(한국 시간)에 집계가 실행되어 `gh-pages`에 게시된다. 그 시각에 runner가 꺼져 있는 환경이라면 집계 시각을 고친다.
 
 ## 기여
 

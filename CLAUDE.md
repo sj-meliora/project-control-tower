@@ -19,6 +19,7 @@
 - `scripts/build_site.py`, `scripts/publish_site.py`: 사이트 파일을 한 폴더에 모으고, 그 폴더를 게시용 브랜치 `gh-pages`에 커밋하여 푸시한다.
 - `.github/workflows/aggregate.yml`: 매일 집계하여 `gh-pages`에 게시하는 워크플로. 사내 GHE에서만 실행한다.
 - `.github/workflows/check.yml`: PR이 올라오면 테스트와 목록 검사를 실행하는 워크플로.
+- `docs/runner-setup.md`: 사내 runner의 환경을 준비하는 방법. 사내에서 확인하지 못한 내용은 문서 안에 따로 구분되어 있다.
 - `tests/`: 테스트. `python -m unittest discover -s tests`로 실행한다.
 - `README.md`: 사람을 위한 안내서. 프로젝트의 목적, 현재 상태, 기여 방법을 적는다.
 - `.claude/output-styles/fluent-korean.md`: 이 저장소에서 기본으로 사용하는 출력 스타일. `feature-test-map`에서 가져왔다.
