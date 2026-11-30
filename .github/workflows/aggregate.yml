@@ -1,0 +1,46 @@
+name: 집계와 게시
+
+# 등록된 프로젝트를 하루에 한 번 집계하여 게시용 브랜치(gh-pages)에 올린다.
+# 사내 GHE에서만 실행한다. github.com의 저장소에는 projects.json과 사내 runner가 없다.
+
+on:
+  schedule:
+    # 매일 00:00 KST (15:00 UTC). 예약 실행은 지연될 수 있다.
+    - cron: '0 15 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aggregate
+  cancel-in-progress: false
+
+env:
+  # Windows runner에서 한글 출력과 파일 입출력을 UTF-8로 고정한다.
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  aggregate:
+    if: github.server_url != 'https://github.com'
+    runs-on: [self-hosted, project-control-tower]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 목록 검사
+        run: python scripts/validate_projects.py projects.json
+
+      - name: 사이트 파일 모으기
+        run: python scripts/build_site.py --output _site
+
+      - name: 집계
+        # 토큰을 Actions 시크릿으로 전달하는 경우에는 사내에서 아래에 env 항목을 추가한다.
+        # 환경 변수의 이름은 hosts.json의 token_env와 같아야 한다.
+        #   env:
+        #     <환경 변수 이름>: ${{ secrets.<시크릿 이름> }}
+        run: python scripts/aggregate.py --output _site/data/status.json
+
+      - name: 게시
+        run: python scripts/publish_site.py --source _site --branch gh-pages
