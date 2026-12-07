@@ -61,6 +61,7 @@
           "closed": 0
         }
       ],
+      "activity": [16, 12, 18, 15, 11, 14, 19, 22, 17, 13, 20, 24, 18],
       "icon": null
     },
     {
@@ -95,6 +96,7 @@
           "closed": 4
         }
       ],
+      "activity": [19, 16, 12, 15, 21, 24, 28, 22, 18, 25, 30, 27, 23],
       "icon": "example/icons/autodevops.svg"
     },
     {
@@ -127,6 +129,7 @@
           "closed": 0
         }
       ],
+      "activity": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       "icon": null
     },
     {
@@ -144,6 +147,7 @@
       "archived": false,
       "openIssues": 0,
       "roadmap": [],
+      "activity": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       "icon": null
     },
     {
@@ -185,6 +189,7 @@
           "closed": 1
         }
       ],
+      "activity": [10, 8, 6, 9, 12, 14, 11, 8, 10, 7, 9, 11, 6],
       "icon": "example/icons/knowledge-base.svg"
     },
     {
@@ -202,6 +207,7 @@
       "archived": false,
       "openIssues": 1,
       "roadmap": [],
+      "activity": [3, 2, 5, 4, 6, 3, 7, 5, 4, 8, 6, 5, 1],
       "icon": null
     },
     {
