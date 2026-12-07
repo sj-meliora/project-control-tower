@@ -143,11 +143,11 @@ class AggregateTest(unittest.TestCase):
         status = self.run_aggregate([{"repo": self.repo("tool"), "stages": ["design"]}])
         project = status["projects"][0]
         # 최근 7일: 커밋 2건, 열린 이슈 1건, 닫힌 이슈 1건. 한 주 전: 커밋 1건. 두 주 전: PR이 열리고 닫힌 2건.
-        self.assertEqual(project["activity"], [0] * 23 + [2, 1, 4])
+        self.assertEqual(project["activity"], [0] * 10 + [2, 1, 4])
         self.assertNotIn("activityError", project)
         paths = [path for path, _, _ in FakeGitHub.requests]
         for name in ("commits", "issues"):
-            self.assertTrue(any(f"/{name}?" in path and "since=2026-05-28T15%3A04%3A00Z" in path for path in paths), name)
+            self.assertTrue(any(f"/{name}?" in path and "since=2026-08-27T15%3A04%3A00Z" in path for path in paths), name)
 
     def test_activity_failure_keeps_the_rest(self):
         status = self.run_aggregate([{"repo": self.repo("empty"), "stages": ["design"]}])
@@ -238,11 +238,11 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(aggregate.build_activity([], [], self.NOW), [0] * aggregate.ACTIVITY_WEEKS)
 
     def test_ignores_dates_outside_the_window_and_unreadable_values(self):
-        commits = [{"commit": {"committer": {"date": d}}} for d in ["2026-11-27T00:00:00Z", "2026-05-28T15:03:59Z", "어제", None]]
+        commits = [{"commit": {"committer": {"date": d}}} for d in ["2026-11-27T00:00:00Z", "2026-08-27T15:03:59Z", "어제", None]]
         self.assertEqual(sum(aggregate.build_activity(commits, [None, "x"], self.NOW)), 0)
 
     def test_window_edges(self):
-        commits = [{"commit": {"committer": {"date": d}}} for d in ["2026-11-26T15:04:00Z", "2026-05-28T15:04:01Z"]]
+        commits = [{"commit": {"committer": {"date": d}}} for d in ["2026-11-26T15:04:00Z", "2026-08-27T15:04:01Z"]]
         activity = aggregate.build_activity(commits, [], self.NOW)
         self.assertEqual((activity[0], activity[-1], sum(activity)), (1, 1, 2))
 

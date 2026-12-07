@@ -94,16 +94,17 @@
     var a = p.activity.map(function (v) { v = Number(v); return isFinite(v) && v > 0 ? v : 0; });
     var n = a.length;
     if (n < 2) return h('p', { class: 'empty', text: '활동 기록이 없어서 그래프를 표시하지 않아요.' });
-    var C = 16, ROWS = 8, W = (n - 1) * C, H = C * ROWS;
+    // 격자 한 칸은 반 주이고, 값은 두 칸마다 하나씩 놓는다.
+    var C = 16, STEP = 2 * C, ROWS = 8, W = (n - 1) * STEP, H = C * ROWS;
     var peak = Math.max.apply(null, a), max = Math.max(peak, 4);
     var total = a.reduce(function (x, y) { return x + y; }, 0);
-    function X(i) { return i * C; }
+    function X(i) { return i * STEP; }
     function Y(v) { return H - v / max * (H - C); }
     function when(k) { return k === n - 1 ? '최근 7일' : (n - 1 - k) + '주 전'; }
 
     var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': '최근 ' + n + '주 동안의 활동 ' + total + '건, 가장 많은 주는 ' + peak + '건' });
     var i;
-    for (i = 0; i < n; i++) svg.appendChild(sv('line', { class: 'g', x1: X(i), y1: 0, x2: X(i), y2: H }));
+    for (i = 0; i <= W / C; i++) svg.appendChild(sv('line', { class: 'g', x1: i * C, y1: 0, x2: i * C, y2: H }));
     for (i = 0; i <= ROWS; i++) svg.appendChild(sv('line', { class: 'g', x1: 0, y1: i * C, x2: W, y2: i * C }));
     var d = a.map(function (v, k) { return (k ? 'L' : 'M') + X(k) + ' ' + Y(v).toFixed(1); }).join(' ');
     svg.appendChild(sv('path', { class: 'ln', d: d }));

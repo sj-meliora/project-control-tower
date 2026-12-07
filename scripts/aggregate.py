@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 USER_AGENT = "project-control-tower"
 TIMEOUT_SECONDS = 30
 ICON_MAX_BYTES = 1024 * 1024
-ACTIVITY_WEEKS = 26
+ACTIVITY_WEEKS = 13
 HOST_KEYS = {"api", "token_env"}
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 LINK_PATTERN = re.compile(r'<([^>]+)>;\s*rel="([a-z]+)"')
