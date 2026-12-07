@@ -22,6 +22,21 @@ MILESTONES = [
 ]
 
 
+COMMITS = [
+    {"commit": {"committer": {"date": "2026-11-26T10:00:00Z"}, "author": {"date": "2026-11-01T00:00:00Z"}}},
+    {"commit": {"author": {"date": "2026-11-20T00:00:00Z"}}},
+    # 집계한 시각보다 7일 1분 앞이므로 한 주 전으로 센다.
+    {"commit": {"committer": {"date": "2026-11-19T15:03:00Z"}}},
+    {"commit": {"committer": {"date": "2026-01-01T00:00:00Z"}}},
+    {"commit": {}},
+]
+ISSUES = [
+    {"number": 1, "created_at": "2026-11-25T00:00:00Z", "closed_at": None},
+    {"number": 2, "created_at": "2026-11-10T00:00:00Z", "closed_at": "2026-11-12T00:00:00Z", "pull_request": {}},
+    {"number": 3, "created_at": "2025-01-01T00:00:00Z", "closed_at": "2026-11-25T00:00:00Z"},
+]
+
+
 class FakeGitHub(BaseHTTPRequestHandler):
     """집계 스크립트가 호출하는 API만 흉내 내는 서버."""
 
@@ -50,7 +65,7 @@ class FakeGitHub(BaseHTTPRequestHandler):
             return self.reply(401, {"message": "Bad credentials"})
         if url.path == "/repos/team/missing":
             return self.reply(404, {"message": "Not Found"})
-        if url.path in ("/repos/team/tool", "/repos/team/private"):
+        if url.path in ("/repos/team/tool", "/repos/team/private", "/repos/team/empty"):
             return self.reply(200, {"name": "tool", "description": "예시 도구", "pushed_at": "2026-11-25T02:43:18Z", "archived": False, "open_issues_count": 6})
         if url.path.endswith("/pulls"):
             # 열린 PR이 두 개인 상황: 한 쪽에 하나씩이면 마지막 쪽은 2쪽이다.
@@ -61,6 +76,12 @@ class FakeGitHub(BaseHTTPRequestHandler):
                 return self.reply(200, MILESTONES[2:])
             link = f'<{origin}{url.path}?state=all&per_page=100&page=2>; rel="next"'
             return self.reply(200, MILESTONES[:2], {"Link": link})
+        if url.path == "/repos/team/empty/commits":
+            return self.reply(409, {"message": "Git Repository is empty."})
+        if url.path.endswith("/commits"):
+            return self.reply(200, COMMITS)
+        if url.path.endswith("/issues"):
+            return self.reply(200, ISSUES)
         if url.path.endswith("/contents/docs/emblem.svg"):
             return self.reply(200, SVG, content_type="image/svg+xml")
         return self.reply(404, {"message": "Not Found"})
@@ -117,6 +138,24 @@ class AggregateTest(unittest.TestCase):
         icon = self.output.parent.parent / project["icon"]
         self.assertEqual(icon.read_bytes(), SVG)
         self.assertEqual(json.loads(self.output.read_text(encoding="utf-8")), status)
+
+    def test_collects_weekly_activity(self):
+        status = self.run_aggregate([{"repo": self.repo("tool"), "stages": ["design"]}])
+        project = status["projects"][0]
+        # 최근 7일: 커밋 2건, 열린 이슈 1건, 닫힌 이슈 1건. 한 주 전: 커밋 1건. 두 주 전: PR이 열리고 닫힌 2건.
+        self.assertEqual(project["activity"], [0] * 23 + [2, 1, 4])
+        self.assertNotIn("activityError", project)
+        paths = [path for path, _, _ in FakeGitHub.requests]
+        for name in ("commits", "issues"):
+            self.assertTrue(any(f"/{name}?" in path and "since=2026-05-28T15%3A04%3A00Z" in path for path in paths), name)
+
+    def test_activity_failure_keeps_the_rest(self):
+        status = self.run_aggregate([{"repo": self.repo("empty"), "stages": ["design"]}])
+        project = status["projects"][0]
+        self.assertIsNone(project["error"])
+        self.assertEqual(project["openIssues"], 4)
+        self.assertIsNone(project["activity"])
+        self.assertIn("409", project["activityError"])
 
     def test_sends_token_from_environment(self):
         status = self.run_aggregate([{"repo": self.repo("private"), "stages": ["verify"]}])
@@ -190,6 +229,22 @@ class RoadmapTest(unittest.TestCase):
             {"number": 1, "title": "a", "state": "open", "due_on": None, "created_at": "2026-01-01T00:00:00Z"},
         ])
         self.assertEqual([m["title"] for m in roadmap], ["a", "b"])
+
+
+class ActivityTest(unittest.TestCase):
+    NOW = datetime(2026, 11, 26, 15, 4, tzinfo=timezone.utc)
+
+    def test_empty(self):
+        self.assertEqual(aggregate.build_activity([], [], self.NOW), [0] * aggregate.ACTIVITY_WEEKS)
+
+    def test_ignores_dates_outside_the_window_and_unreadable_values(self):
+        commits = [{"commit": {"committer": {"date": d}}} for d in ["2026-11-27T00:00:00Z", "2026-05-28T15:03:59Z", "어제", None]]
+        self.assertEqual(sum(aggregate.build_activity(commits, [None, "x"], self.NOW)), 0)
+
+    def test_window_edges(self):
+        commits = [{"commit": {"committer": {"date": d}}} for d in ["2026-11-26T15:04:00Z", "2026-05-28T15:04:01Z"]]
+        activity = aggregate.build_activity(commits, [], self.NOW)
+        self.assertEqual((activity[0], activity[-1], sum(activity)), (1, 1, 2))
 
 
 class CommandLineTest(unittest.TestCase):

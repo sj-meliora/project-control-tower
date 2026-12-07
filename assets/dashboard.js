@@ -83,6 +83,60 @@
     i.style.width = pct(m) + '%';
     return h('div', { class: 'bar', role: 'img', 'aria-label': '진행률 ' + pct(m) + '%' }, [i]);
   }
+  function sv(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs).forEach(function (k) { el.setAttribute(k, String(attrs[k])); });
+    return el;
+  }
+  // 주별 활동 수(커밋, 이슈, PR을 합한 값)를 격자 위에 초록색 한 가지 색으로 그린다. 오래된 주가 왼쪽이다.
+  function activity(p) {
+    if (!Array.isArray(p.activity)) return h('p', { class: 'empty', text: '활동을 집계하지 못해서 그래프를 표시하지 않아요.' });
+    var a = p.activity.map(function (v) { v = Number(v); return isFinite(v) && v > 0 ? v : 0; });
+    var n = a.length;
+    if (n < 2) return h('p', { class: 'empty', text: '활동 기록이 없어서 그래프를 표시하지 않아요.' });
+    var C = 16, ROWS = 8, W = (n - 1) * C, H = C * ROWS;
+    var peak = Math.max.apply(null, a), max = Math.max(peak, 4);
+    var total = a.reduce(function (x, y) { return x + y; }, 0);
+    function X(i) { return i * C; }
+    function Y(v) { return H - v / max * (H - C); }
+    function when(k) { return k === n - 1 ? '최근 7일' : (n - 1 - k) + '주 전'; }
+
+    var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': '최근 ' + n + '주 동안의 활동 ' + total + '건, 가장 많은 주는 ' + peak + '건' });
+    var i;
+    for (i = 0; i < n; i++) svg.appendChild(sv('line', { class: 'g', x1: X(i), y1: 0, x2: X(i), y2: H }));
+    for (i = 0; i <= ROWS; i++) svg.appendChild(sv('line', { class: 'g', x1: 0, y1: i * C, x2: W, y2: i * C }));
+    var d = a.map(function (v, k) { return (k ? 'L' : 'M') + X(k) + ' ' + Y(v).toFixed(1); }).join(' ');
+    svg.appendChild(sv('path', { class: 'ar', d: d + ' L' + W + ' ' + H + ' L0 ' + H + ' Z' }));
+    svg.appendChild(sv('path', { class: 'ln', d: d }));
+    var cur = sv('line', { class: 'cur', y1: 0, y2: H, visibility: 'hidden' });
+    var pt = sv('circle', { class: 'pt', r: 4, visibility: 'hidden' });
+    svg.appendChild(cur);
+    svg.appendChild(pt);
+
+    var legend = '커밋, 이슈, PR을 합한 값';
+    var read = h('span', { class: 'num', text: legend });
+    function show(e) {
+      var r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      var k = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * (n - 1))));
+      cur.setAttribute('x1', X(k)); cur.setAttribute('x2', X(k));
+      pt.setAttribute('cx', X(k)); pt.setAttribute('cy', Y(a[k]));
+      cur.setAttribute('visibility', 'visible'); pt.setAttribute('visibility', 'visible');
+      read.textContent = when(k) + ' · ' + a[k] + '건';
+    }
+    function hide() {
+      cur.setAttribute('visibility', 'hidden'); pt.setAttribute('visibility', 'hidden');
+      read.textContent = legend;
+    }
+    svg.addEventListener('pointermove', show);
+    svg.addEventListener('pointerdown', show);
+    svg.addEventListener('pointerleave', hide);
+
+    var box = h('div', { class: 'act' }, [h('div', { class: 'row' }, [h('b', { class: 'num', text: '최근 ' + n + '주 활동 ' + total + '건' }), read])]);
+    box.appendChild(svg);
+    box.appendChild(h('div', { class: 'row num' }, [h('span', { text: when(0) }), h('span', { text: when(n - 1) })]));
+    return box;
+  }
   function find() {
     var id = decodeURIComponent((location.hash || '').slice(1));
     return data.projects.filter(function (p) { return key(p) === id; })[0] || null;
@@ -183,6 +237,7 @@
           return a;
         }))]));
     }
+    if (!p.error) right.appendChild(h('section', { class: 'sec' }, [h('h3', { text: '활동' }), activity(p)]));
 
     var facts = [h('span', { text: p.host + '/' + p.owner })];
     if (p.pushedAt) facts.push(h('span', { text: '마지막 푸시 ' + ago(p.pushedAt) }));

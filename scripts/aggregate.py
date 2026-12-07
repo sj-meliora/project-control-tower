@@ -17,7 +17,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 USER_AGENT = "project-control-tower"
 TIMEOUT_SECONDS = 30
 ICON_MAX_BYTES = 1024 * 1024
+ACTIVITY_WEEKS = 26
 HOST_KEYS = {"api", "token_env"}
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 LINK_PATTERN = re.compile(r'<([^>]+)>;\s*rel="([a-z]+)"')
@@ -185,13 +186,49 @@ def build_roadmap(milestones: list) -> list[dict]:
     ]
 
 
+def build_activity(commits: list, issues: list, now: datetime, weeks: int = ACTIVITY_WEEKS) -> list[int]:
+    """최근 몇 주 동안의 활동 수를 한 주 단위로 센다. 오래된 주가 앞에 온다.
+
+    커밋 한 건, 이슈나 PR이 열린 일 한 건, 닫힌 일 한 건을 각각 활동 하나로 센다.
+    한 주는 집계한 시각에서 거꾸로 센 7일이며, 마지막 값이 가장 최근의 7일이다.
+    """
+    counts = [0] * weeks
+
+    def add(value: object) -> None:
+        if not isinstance(value, str):
+            return
+        try:
+            moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        age = now - moment
+        if timedelta(0) <= age < timedelta(weeks=weeks):
+            counts[weeks - 1 - age.days // 7] += 1
+
+    for commit in commits:
+        detail = commit.get("commit") if isinstance(commit, dict) else None
+        detail = detail if isinstance(detail, dict) else {}
+        committer = detail.get("committer") if isinstance(detail.get("committer"), dict) else {}
+        author = detail.get("author") if isinstance(detail.get("author"), dict) else {}
+        add(committer.get("date") or author.get("date"))
+    # 이슈 목록에는 PR도 들어 있으므로, 한 번의 조회로 이슈와 PR을 함께 센다.
+    for issue in issues:
+        if isinstance(issue, dict):
+            add(issue.get("created_at"))
+            add(issue.get("closed_at"))
+    return counts
+
+
 def icon_file_name(host: str, owner: str, name: str, icon_path: str) -> str:
     safe = re.sub(r"[^A-Za-z0-9.-]+", "-", f"{host}--{owner}--{name}").strip("-").lower()
     return safe + Path(icon_path).suffix.lower()
 
 
-def aggregate_project(project: dict, hosts: dict, icons_dir: Path, icons_url: str, environ: dict | None = None) -> dict:
+def aggregate_project(project: dict, hosts: dict, icons_dir: Path, icons_url: str, environ: dict | None = None, now: datetime | None = None) -> dict:
     """한 프로젝트를 집계한다. 실패하면 error 항목에 이유를 적은 결과를 돌려준다."""
+    now = now or datetime.now(timezone.utc)
     host, owner, name = registry.parse_repo(project["repo"])  # 검사를 통과한 목록이므로 None이 아니다.
     result: dict = {
         "repo": project["repo"],
@@ -219,9 +256,20 @@ def aggregate_project(project: dict, hosts: dict, icons_dir: Path, icons_url: st
                 "archived": bool(info.get("archived")),
                 "openIssues": max(0, int(info.get("open_issues_count") or 0) - pulls),
                 "roadmap": build_roadmap(milestones),
+                "activity": None,
                 "icon": None,
             }
         )
+        try:
+            since = (now - timedelta(weeks=ACTIVITY_WEEKS)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            since = urllib.parse.quote(since)
+            # 커밋은 기본 브랜치의 커밋만 읽는다. 이슈 목록은 그 기간에 변경된 이슈와 PR을 모두 준다.
+            commits = client.get_all(f"{quoted}/commits?since={since}&per_page=100")
+            issues = client.get_all(f"{quoted}/issues?state=all&since={since}&per_page=100")
+            result["activity"] = build_activity(commits, issues, now)
+        except AggregateError as error:
+            # 활동을 읽지 못해도 나머지 집계 결과는 유지한다.
+            result["activityError"] = str(error)
         icon_path = project.get("icon")
         if icon_path:
             try:
@@ -245,7 +293,7 @@ def aggregate(workflow: dict, projects: dict, hosts: dict, output: Path, now: da
     now = now or datetime.now(timezone.utc)
     icons_dir = output.parent / "icons"
     icons_url = f"{output.parent.name}/icons" if output.parent.name else "icons"
-    results = [aggregate_project(project, hosts, icons_dir, icons_url, environ) for project in projects["projects"]]
+    results = [aggregate_project(project, hosts, icons_dir, icons_url, environ, now) for project in projects["projects"]]
 
     # 더 이상 쓰지 않는 엠블럼 파일을 지운다.
     used = {Path(result["icon"]).name for result in results if result.get("icon")}
@@ -296,8 +344,11 @@ def main(argv: list[str] | None = None) -> int:
         label = f"{project['host']}/{project['owner']}/{project['name']}"
         if project["error"]:
             print(f"실패: {label}: {project['error']}", file=sys.stderr)
-        elif project.get("iconError"):
-            print(f"경고: {label}: 엠블럼을 읽지 못했다. {project['iconError']}", file=sys.stderr)
+        else:
+            if project.get("iconError"):
+                print(f"경고: {label}: 엠블럼을 읽지 못했다. {project['iconError']}", file=sys.stderr)
+            if project.get("activityError"):
+                print(f"경고: {label}: 활동을 읽지 못했다. {project['activityError']}", file=sys.stderr)
     print(f"{args.output}: 프로젝트 {len(status['projects'])}개 가운데 {len(status['projects']) - len(failed)}개를 집계했다.")
     if failed and (args.strict or len(failed) == len(status["projects"])):
         return 1
