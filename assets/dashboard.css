@@ -6,7 +6,7 @@ img{max-width:100%}
 [hidden]{display:none!important}
 :root{
   --bg:#f8f9fb; --surface:#ffffff; --sunk:#eef1f5; --ink:#17212d; --muted:#5a6878; --line:#dfe4ea;
-  --accent:#2757c9; --on-accent:#ffffff; --attn:#b8501b; --done:#1b7f55; --act:#1a8a4f;
+  --accent:#2757c9; --on-accent:#ffffff; --attn:#b8501b; --done:#1b7f55; --act:#4b9471;
   --warn-bg:#fdf3e7;
   --sans:system-ui,-apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
   --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
