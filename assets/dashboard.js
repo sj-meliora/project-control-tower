@@ -106,7 +106,6 @@
     for (i = 0; i < n; i++) svg.appendChild(sv('line', { class: 'g', x1: X(i), y1: 0, x2: X(i), y2: H }));
     for (i = 0; i <= ROWS; i++) svg.appendChild(sv('line', { class: 'g', x1: 0, y1: i * C, x2: W, y2: i * C }));
     var d = a.map(function (v, k) { return (k ? 'L' : 'M') + X(k) + ' ' + Y(v).toFixed(1); }).join(' ');
-    svg.appendChild(sv('path', { class: 'ar', d: d + ' L' + W + ' ' + H + ' L0 ' + H + ' Z' }));
     svg.appendChild(sv('path', { class: 'ln', d: d }));
     var cur = sv('line', { class: 'cur', y1: 0, y2: H, visibility: 'hidden' });
     var pt = sv('circle', { class: 'pt', r: 4, visibility: 'hidden' });
